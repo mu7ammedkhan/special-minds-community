@@ -9,7 +9,8 @@ import { NextResponse, type NextRequest } from "next/server";
  * What the pages load, all from this site: scripts and styles, photos and files
  * (/api/files), QR codes (data: images), photo and voice-note previews before
  * upload (blob:), fonts (next/font serves them from /_next), the service worker
- * (/sw.js). Nothing comes from another domain.
+ * (/sw.js). The only other domain is Google Analytics: its script is added by
+ * our own (nonced) code, and its hits go to the hosts named below.
  */
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
@@ -21,10 +22,11 @@ export function proxy(request: NextRequest) {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     // Inline style attributes (poll bars, avatars) and next/font's style tags.
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' blob: data:",
+    // Google Analytics (components/analytics.tsx) sends its hits to these, on the live site only.
+    "img-src 'self' blob: data: https://*.google-analytics.com https://*.googletagmanager.com",
     "media-src 'self' blob:",
     "font-src 'self'",
-    "connect-src 'self'",
+    "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
     // Named on its own: with 'strict-dynamic', script-src no longer covers /sw.js.
     "worker-src 'self'",
     "manifest-src 'self'",

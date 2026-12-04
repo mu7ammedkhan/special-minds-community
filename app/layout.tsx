@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, IBM_Plex_Sans_Arabic, Space_Grotesk } from "next/font/google";
+import { Analytics } from "@/components/analytics";
 import { I18nProvider } from "@/components/i18n";
 import { dirOf } from "@/lib/i18n";
 import { getLocale } from "@/lib/i18n/server";
@@ -22,7 +23,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getLocale();
   return (
     <html lang={locale} dir={dirOf(locale)} className={`${fraunces.variable} ${grotesk.variable} ${arabic.variable}`}>
-      <body className="min-h-dvh"><I18nProvider locale={locale}>{children}</I18nProvider></body>
+      <body className="min-h-dvh"><I18nProvider locale={locale}>{children}</I18nProvider><Analytics /></body>
     </html>
   );
 }
