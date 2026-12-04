@@ -1,0 +1,69 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { useEffect } from "react";
+
+/**
+ * Google Analytics 4 (G-3CNFVVQKPT), on the live site only: the preview and
+ * local copies send nothing.
+ *
+ * Addresses can carry private things (one-time sign-in tokens, invite codes,
+ * member and post numbers, search words), so Google only ever gets a cleaned
+ * address such as /login/link/[token] or /members/[id], never query strings.
+ * No Google signals or ad personalisation.
+ *
+ * The page policy (proxy.ts) lets this run: the script is added by our own
+ * code, which carries the page's nonce ('strict-dynamic').
+ */
+
+const GA_ID = "G-3CNFVVQKPT";
+const LIVE_HOST = "community.specialminds.app";
+
+declare global {
+  interface Window { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void }
+}
+
+/** The path with anything personal replaced by a placeholder, and no query string. */
+export function cleanPath(path: string): string {
+  return (path.split(/[?#]/)[0] || "/")
+    .replace(/^\/login\/link\/[^/]+/, "/login/link/[token]")
+    .replace(/^\/join\/(?!space(?:\/|$))[^/]+/, "/join/[code]")
+    .split("/")
+    .map((part) => (/^\d+$/.test(part) ? "[id]" : part))
+    .join("/");
+}
+
+export function Analytics() {
+  const pathname = usePathname();
+  useEffect(() => {
+    if (window.location.hostname !== LIVE_HOST) return;
+    const path = cleanPath(pathname);
+    const page = {
+      page_path: path,
+      page_location: window.location.origin + path,
+      page_title: path.includes("[") ? path : document.title,
+    };
+    if (!window.gtag) {
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function gtag() { window.dataLayer!.push(arguments); }; // eslint-disable-line prefer-rest-params
+      const ref = document.referrer ? new URL(document.referrer) : null;
+      window.gtag("js", new Date());
+      window.gtag("config", GA_ID, {
+        ...page,
+        // Our own pages count as cleaned paths; other sites as their address only.
+        page_referrer: ref ? (ref.origin === window.location.origin ? ref.origin + cleanPath(ref.pathname) : ref.origin) : undefined,
+        send_page_view: false,
+        allow_google_signals: false,
+        allow_ad_personalization_signals: false,
+      });
+      const s = document.createElement("script");
+      s.async = true;
+      s.src = `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`;
+      document.head.appendChild(s);
+    }
+    // Every later event (scrolls, clicks) carries the cleaned address too.
+    window.gtag("set", page);
+    window.gtag("event", "page_view", page);
+  }, [pathname]);
+  return null;
+}
