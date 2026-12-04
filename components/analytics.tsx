@@ -33,10 +33,18 @@ export function cleanPath(path: string): string {
     .join("/");
 }
 
+/**
+ * Pages opened from a private link: on that visit Google's script isn't loaded at all.
+ * GA's Enhanced measurement reads the browser's real address on history changes,
+ * which would otherwise send the sign-in token or invite code to Google.
+ */
+const PRIVATE_ENTRY = /^\/(?:login\/link\/|join\/(?!space(?:\/|$))[^/]+)/;
+
 export function Analytics() {
   const pathname = usePathname();
   useEffect(() => {
     if (window.location.hostname !== LIVE_HOST) return;
+    if (!window.gtag && PRIVATE_ENTRY.test(pathname)) return;
     const path = cleanPath(pathname);
     const page = {
       page_path: path,
