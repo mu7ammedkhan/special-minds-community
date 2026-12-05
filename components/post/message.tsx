@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BadgeCheck, CheckCircle2, Clock, Copy, EllipsisVertical, Flag, Lock, LockOpen, MessageSquareReply, Pencil, Pin, PinOff, ShieldAlert, Trash2, UserRound, XCircle } from "lucide-react";
 import { approvePostAction, editPostAction, lockAction, pinAction, reactAction, removePostAction, reportAction } from "@/app/actions/posts";
 import { fmtDateTime, fmtTime, timeAgo } from "@/lib/format";
@@ -153,6 +153,19 @@ export function MessageRow({ post, meId, compact, highlight, link, onReply, onCh
   const toEditable = (s: string) => s.replace(/<@(\d+)>/g, (_, id: string) => `@${post.mentions[id] ?? id}`).replace(/<@all>/g, "@everyone");
   const [draft, setDraft] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  // Phones have no hover: a tap on the message shows its buttons (react, reply, More); a tap anywhere else hides them.
+  const [tapped, setTapped] = useState(false);
+  useEffect(() => {
+    if (!tapped) return;
+    const away = (e: PointerEvent) => { if (!document.getElementById(`p-${post.id}`)?.contains(e.target as Node)) setTapped(false); };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [tapped, post.id]);
+  const onTap = (e: React.MouseEvent) => {
+    if (editing || !window.matchMedia("(hover: none)").matches) return;
+    if ((e.target as HTMLElement).closest("a, button, input, textarea, select, label, audio, video, [role=button], [role=menu]")) return;
+    setTapped((v) => !v);
+  };
   const toggle = useReactToggle(post, onChange);
   const save = async () => {
     let body = draft;
@@ -162,7 +175,7 @@ export function MessageRow({ post, meId, compact, highlight, link, onReply, onCh
     onChange(r.post); setEditing(false); setErr(null);
   };
   return (
-    <div id={`p-${post.id}`} className={cx("group relative flex gap-3 rounded-xl px-3 transition-colors hover:bg-paper-deep/40", compact ? "py-0.5" : "pt-2.5 pb-1", highlight && "highlight", post.pinned && !compact && "bg-champagne-soft/20")}>
+    <div id={`p-${post.id}`} onClick={onTap} className={cx("group relative flex gap-3 rounded-xl px-3 transition-colors hover:bg-paper-deep/40", compact ? "py-0.5" : "pt-2.5 pb-1", highlight && "highlight", post.pinned && !compact && "bg-champagne-soft/20", tapped && "bg-paper-deep/40")}>
       <div className="w-10 shrink-0">
         {compact ? <span className="invisible block pt-1 text-end text-[0.7rem] text-faint group-hover:visible num">{fmtTime(post.createdAt, locale)}</span> : <AuthorAvatar author={post.author} />}
       </div>
@@ -206,7 +219,7 @@ export function MessageRow({ post, meId, compact, highlight, link, onReply, onCh
         </div>
       </div>
       {!editing && (
-        <div className="absolute -top-3 end-3 hidden items-center rounded-xl border border-hairline bg-surface shadow-card group-hover:flex group-focus-within:flex">
+        <div className={cx("absolute -top-3 end-3 items-center rounded-xl border border-hairline bg-surface shadow-card", tapped ? "flex" : "hidden group-hover:flex group-focus-within:flex")}>
           {post.can.react && <ReactionPicker onPick={toggle} />}
           {onReply && post.can.reply && <button type="button" onClick={onReply} aria-label={t("Reply in thread")} title={t("Reply in thread")} className="rounded-lg p-1.5 text-soft hover:bg-paper hover:text-ink"><MessageSquareReply className="size-[18px] rtl:-scale-x-100" /></button>}
           <PostMenu post={post} link={link} top={!post.parentId} onReply={onReply} onEdit={() => { setDraft(toEditable(post.body)); setEditing(true); }} onRemoved={onRemove} onChanged={onRefresh} />
