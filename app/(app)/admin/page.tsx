@@ -33,7 +33,12 @@ export default async function AdminHome() {
             (select count(*) from responses r where r.post_id = p.id and r.answer = 'interested')::int as interested
        from posts p join channels c on c.id = p.channel_id join spaces s on s.id = c.space_id
       where p.kind = 'opportunity' and p.status = 'published' order by p.created_at desc limit 6`);
-  const activity = await query<{ actor_name: string | null; action: string; created_at: string }>(`select actor_name, action, created_at from audit_log order by created_at desc limit 8`);
+  // What the team did: no sign-ins or people's own account changes, which would bury it.
+  const activity = await query<{ actor_name: string | null; action: string; created_at: string }>(
+    `select a.actor_name, a.action, a.created_at from audit_log a
+      where a.action not like 'signin%' and a.action not like 'signout%' and a.action not like '2fa.%'
+        and a.action not in ('data.export_self', 'member.delete_self')
+      order by a.created_at desc limit 8`);
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
       <PageHeader title={t("Admin")} subtitle={t("How the community is doing, and what needs you.")} />
@@ -66,7 +71,7 @@ export default async function AdminHome() {
         <Card>
           <CardHeader title={t("Recent staff activity")} action={isAdmin(me) ? <Link href="/admin/audit" className="text-sm font-semibold text-brand">{t("Audit log")}</Link> : null} />
           <ul className="divide-y divide-hairline border-t border-hairline">
-            {activity.map((a, i) => <li key={i} className="flex gap-3 px-5 py-2.5 text-sm"><span className="flex-1 text-ink"><span className="font-semibold">{a.actor_name ?? t("System")}</span> · <span className="text-soft">{a.action}</span></span><span className="text-xs text-faint">{timeAgo(a.created_at, locale)}</span></li>)}
+            {activity.map((a, i) => <li key={i} className="flex gap-3 px-5 py-2.5 text-sm"><span className="flex-1 text-ink"><span className="font-semibold">{a.actor_name ?? t("System")}</span> · <span className="text-soft">{t(actionLabel(a.action))}</span></span><span className="text-xs text-faint">{timeAgo(a.created_at, locale)}</span></li>)}
           </ul>
         </Card>
       </div>
@@ -82,4 +87,23 @@ export default async function AdminHome() {
       )}
     </div>
   );
+}
+
+/** The audit log's action codes in plain words (the Audit log page keeps the codes). */
+const ACTIONS: Record<string, string> = {
+  "broadcast.create": "sent a broadcast", "broadcast.cancel": "cancelled a broadcast",
+  "channel.create": "made a channel", "space.create": "made a space", "space.update": "changed a space",
+  "import.talent": "imported specialists from Talent", "invite.create": "made an invite", "invite.revoke": "switched off an invite",
+  "request.approve": "approved a join request", "request.decline": "declined a join request",
+  "member.suspend": "suspended a member", "member.ban": "banned a member", "member.reinstate": "reinstated a member",
+  "member.mute": "paused someone's posting", "member.unmute": "let someone post again", "member.staff_role": "changed a staff role",
+  "member.details": "changed a member's details", "member.verify": "gave a verified badge", "member.unverify": "removed a verified badge",
+  "opportunity.shortlisted": "shortlisted someone", "opportunity.filled": "marked an opportunity filled",
+  "post.approve": "approved a post", "post.remove": "removed a post", "post.clear_flag": "cleared a flagged post", "report.dismiss": "kept a reported post",
+  "settings.save": "changed the settings", "words.add": "changed the blocked words", "words.remove": "changed the blocked words", "export": "downloaded a spreadsheet",
+};
+function actionLabel(code: string): string {
+  if (ACTIONS[code]) return ACTIONS[code];
+  const area = code.split(".")[0];
+  return ({ channel: "changed a channel", help: "updated a help request", opportunity: "updated an opportunity", member: "changed someone's spaces", post: "moderated a post" } as Record<string, string>)[area] ?? code;
 }

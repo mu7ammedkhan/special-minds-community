@@ -39,7 +39,32 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
         <label className="pill relative"><input type="checkbox" name="staff" value="1" defaultChecked={Boolean(sp.staff)} />{t("Staff only")}</label>
         <button className="rounded-full bg-brand px-4 text-sm font-semibold text-white">{t("Filter")}</button>
       </form>
-      <div className="table-scroll rounded-2xl border border-hairline bg-surface shadow-card">
+      {/* Phones: one card per person, everything readable without scrolling sideways. */}
+      <ul className="divide-y divide-hairline rounded-2xl border border-hairline bg-surface shadow-card sm:hidden">
+        {rows.map((m) => (
+          <li key={m.id}>
+            <Link href={`/admin/members/${m.id}`} className="flex items-start gap-3 px-4 py-3 hover:bg-paper">
+              <Avatar name={m.full_name} photoId={m.avatar_file_id} size={36} />
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-semibold text-ink">{m.full_name}</span>
+                  {m.display_name && m.display_name !== m.full_name && <span className="text-sm text-soft">({m.display_name})</span>}
+                </span>
+                <span className="mt-1 flex flex-wrap items-center gap-1.5 text-sm">
+                  {m.staff_role ? <Badge tone="brand">{t(STAFF_LABEL[m.staff_role])}</Badge> : <span className="text-ink-soft">{t(KIND_LABEL[m.kind])}</span>}
+                  {m.verified_title && <span className="text-moss">✓</span>}
+                  <StatusPill status={m.status} />
+                  {m.muted && <Badge tone="warn">{t("Paused")}</Badge>}
+                </span>
+                <span className="mt-1 block text-sm text-soft">
+                  {[m.spaces || null, m.city ? t(m.city) : null, m.last_seen_at ? timeAgo(m.last_seen_at, locale) : t("never")].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <div className="table-scroll hidden rounded-2xl border border-hairline bg-surface shadow-card sm:block">
         <table className="w-full text-sm">
           <thead className="bg-paper text-xs text-soft"><tr>{[t("Name"), t("Kind"), t("Spaces"), t("City"), t("Last seen"), t("Status")].map((h) => <th key={h} className="px-4 py-2.5 text-start font-semibold">{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-hairline">
