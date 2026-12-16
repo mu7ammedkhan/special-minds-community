@@ -40,10 +40,20 @@ export function cleanPath(path: string): string {
  */
 const PRIVATE_ENTRY = /^\/(?:login\/link\/|join\/(?!space(?:\/|$))[^/]+)/;
 
+/** Staff pages (members, moderation, audit, invites...): never tracked. */
+const isAdminPath = (path: string) => path === "/admin" || path.startsWith("/admin/");
+
 export function Analytics() {
   const pathname = usePathname();
+  const admin = isAdminPath(pathname);
+  // GA's own kill switch, set during render on purpose: the router pushes the new
+  // address (which GA's Enhanced measurement can turn into a page_view) before any
+  // effect runs. Opened directly, the script is never loaded (below); reached from
+  // a member page, nothing more is sent for the rest of this visit.
+  if (admin && typeof window !== "undefined") (window as unknown as Record<string, unknown>)[`ga-disable-${GA_ID}`] = true;
   useEffect(() => {
     if (window.location.hostname !== LIVE_HOST) return;
+    if (admin) return;
     if (!window.gtag && PRIVATE_ENTRY.test(pathname)) return;
     const path = cleanPath(pathname);
     const page = {
@@ -72,6 +82,6 @@ export function Analytics() {
     // Every later event (scrolls, clicks) carries the cleaned address too.
     window.gtag("set", page);
     window.gtag("event", "page_view", page);
-  }, [pathname]);
+  }, [pathname, admin]);
   return null;
 }
