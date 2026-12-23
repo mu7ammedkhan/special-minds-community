@@ -3,6 +3,7 @@ import type { Dict } from "./index";
 /** English line → Arabic. Filled from `npm run i18n:check`; a human Arabic proofread is still owed. */
 export const AR: Dict = {
   "That sign-in link has expired or was already used. Sign in with your email or mobile number instead.": "انتهت صلاحية رابط الدخول هذا أو سبق استخدامه. سجّل الدخول ببريدك الإلكتروني أو رقم هاتفك بدلاً من ذلك.",
+  "Signing in from the Hamd Hub didn't work. Sign in with your email or mobile number instead.": "تعذّر الدخول من Hamd Hub. سجّل الدخول ببريدك الإلكتروني أو رقم هاتفك بدلاً من ذلك.",
   "Your account has been deleted.": "تم حذف حسابك.",
   "1 day": "يوم واحد",
   "1 hour": "ساعة واحدة",
